@@ -1,10 +1,15 @@
+import { useContext } from "react";
 import { Navigate } from "react-router-dom";
-import { getToken } from "../services/authService";
+import { SwiftAPIContext } from "../context/SwiftAPIContext";
 
 export default function ProtectedRoute({ children }) {
-  const token = getToken();
+  const { authToken, authLoading } = useContext(SwiftAPIContext);
 
-  if (!token) {
+  if (authLoading) {
+    return <p>Loading...</p>;
+  }
+
+  if (!authToken) {
     return <Navigate to="/login" replace />;
   }
 

@@ -2,7 +2,7 @@
 import "./accountPage.css";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState, useContext, useRef } from "react";
-import { getToken, logout } from "../services/authService";
+import { authFetch, getToken, logout } from "../services/authService";
 import { showToast } from "../utils/toast";
 import { SwiftAPIContext } from "../context/SwiftAPIContext";
 
@@ -127,9 +127,7 @@ export default function AccountPage() {
     if (!getToken()) return; // guest users have no backend history
     try {
       const backendUrl = process.env.REACT_APP_BACKEND_URL;
-      const res = await fetch(`${backendUrl}/api/history`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
+      const res = await authFetch(`${backendUrl}/api/history`);
       const data = await res.json();
       if (res.ok) {
         setHistory(data);
@@ -144,9 +142,8 @@ export default function AccountPage() {
   const handleDeleteAccount = async () => {
     try {
       const backendUrl = process.env.REACT_APP_BACKEND_URL;
-      const res = await fetch(`${backendUrl}/api/delete-account`, {
+      const res = await authFetch(`${backendUrl}/api/delete-account`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${getToken()}` },
       });
 
       if (res.ok) {
@@ -164,7 +161,7 @@ export default function AccountPage() {
     }
   };
 
-  const { resetContext } = useContext(SwiftAPIContext);
+  const { resetContext, authToken, authLoading } = useContext(SwiftAPIContext);
 
   const handleLogout = () => {
     setShowLogoutConfirm(false);
@@ -183,9 +180,10 @@ export default function AccountPage() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     fetchUser();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading, authToken]);
 
   // Removed redundant fetchRequestCount
 

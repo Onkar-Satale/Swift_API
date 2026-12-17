@@ -11,14 +11,17 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { resetContext } = useContext(SwiftAPIContext);
+  const { resetContext, authToken, authLoading } = useContext(SwiftAPIContext);
 
   useEffect(() => {
-    // Clear context immediately when they navigate to login
+    if (authLoading) return;
+    if (authToken) {
+      navigate("/");
+      return;
+    }
+    // Clear context immediately when unauthenticated user navigates to login
     resetContext();
-    const token = localStorage.getItem("authToken");
-    if (token) navigate("/");
-  }, [navigate]);
+  }, [navigate, authToken, authLoading]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useContext } from "react";
 import "./BotSidebar.css";
 import { SwiftAPIContext } from "../context/SwiftAPIContext";
 import { showToast } from "../utils/toast";
-import { authFetch } from "../services/authService";
+import { authFetch, getToken } from "../services/authService";
 
 
 export default function BotSidebar({
@@ -397,7 +397,7 @@ export default function BotSidebar({
 
 
 
-  const token = localStorage.getItem("authToken");
+  const token = getToken();
 
   if (!token) {
     return (

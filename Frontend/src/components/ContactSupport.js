@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
+import { SwiftAPIContext } from "../context/SwiftAPIContext";
 import { getToken } from "../services/authService";
 import { showToast } from "../utils/toast";
 import "./ContactSupport.css";
@@ -13,11 +14,15 @@ const ContactSupport = () => {
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [userData, setUserData] = useState(null);
+    const { authToken } = useContext(SwiftAPIContext);
 
     useEffect(() => {
         const loadUser = () => {
-            const token = getToken();
-            if (!token) return;
+            const token = authToken || getToken();
+            if (!token) {
+                setUserData(null);
+                return;
+            }
             const username = localStorage.getItem("username");
             const email = localStorage.getItem("email");
             if (username && email) {
@@ -25,7 +30,7 @@ const ContactSupport = () => {
             }
         };
         loadUser();
-    }, []);
+    }, [authToken]);
 
     const handleFocusName = () => {
         if (!form.name && userData?.username) {

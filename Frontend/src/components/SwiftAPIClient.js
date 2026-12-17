@@ -9,7 +9,7 @@ import AccountPage from "./AccountPage";
 import HistorySidebar from "../components/HistorySidebar";
 import ParamsTab from "./ParamsTab";
 import { getHistory, deleteHistoryItem, clearHistory } from "../services/historyService";
-import { authFetch } from "../services/authService";
+import { authFetch, getToken } from "../services/authService";
 import "./SwiftAPIClient.css";
 import RequestBar from "./RequestBar";
 import BotSidebar from "./BotSidebar";
@@ -20,11 +20,11 @@ import { showToast } from "../utils/toast";
 
 
 const getUserIdFromToken = () => {
-  const token = localStorage.getItem("authToken");
+  const token = getToken();
   if (!token) return null;
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.id || payload._id || null;
+    return payload.userId || payload.id || payload._id || null;
   } catch {
     return null;
   }
@@ -32,6 +32,7 @@ const getUserIdFromToken = () => {
 
 export default function SwiftAPIClient() {
   const {
+    authToken,
     method, setMethod,
     url, setUrl,
     headersObj, setHeadersObj,
@@ -196,22 +197,28 @@ export default function SwiftAPIClient() {
 
     return [...filled, { key: "", value: "", description: "" }];
   };
-  // On mount: decode token, get userId, and load saved request count
+  // Sync userId and reload history whenever in-memory access token updates (e.g. after refresh)
   useEffect(() => {
-    const token = localStorage.getItem("authToken");
-    if (!token) return;
+    const token = authToken || getToken();
+    if (!token) {
+      setCurrentUserId(null);
+      setHistory([]);
+      return;
+    }
 
     try {
       const payload = JSON.parse(atob(token.split(".")[1]));
-      const userId = payload.id || payload._id;
+      const userId = payload.userId || payload.id || payload._id;
       setCurrentUserId(userId);
-      localStorage.setItem("currentUserId", userId);
-
-      const savedCount = localStorage.getItem(`requestCount_${userId}`);
+      if (userId) {
+        localStorage.setItem("currentUserId", userId);
+      }
     } catch (err) {
       console.error("Failed to decode token:", err);
     }
-  }, []);
+
+    loadUserHistory();
+  }, [authToken]);
 
   // 🔹 Keep height correct on mobile virtual keyboard resize
   useEffect(() => {
@@ -303,7 +310,7 @@ export default function SwiftAPIClient() {
     setResponse("");
     setStatus(null);
 
-    const token = localStorage.getItem("authToken");
+    const token = getToken();
     if (!token) {
       setErrorMsg("You must be logged in to send requests.");
       return;
@@ -536,7 +543,7 @@ export default function SwiftAPIClient() {
         <button 
           className="sidebar-btn" 
           onClick={() => {
-            const token = localStorage.getItem("authToken");
+            const token = getToken();
             if (!token) {
               navigate("/login");
             } else {
@@ -550,7 +557,7 @@ export default function SwiftAPIClient() {
         <button
           className={`sidebar-btn ${activePanel === "history" ? "active" : ""}`}
           onClick={() => {
-            const token = localStorage.getItem("authToken");
+            const token = getToken();
             if (!token) {
               showToast("⚠️ You need to log in to see your history.");
               return;
@@ -617,7 +624,7 @@ export default function SwiftAPIClient() {
               className={`tab ${activeTab === tab ? "active" : ""}`}
               onClick={() => {
                 if (tab === "Settings") {
-                  const token = localStorage.getItem("authToken");
+                  const token = getToken();
                   if (!token) {
                     navigate("/login");
                   } else {
@@ -721,7 +728,7 @@ export default function SwiftAPIClient() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  const token = localStorage.getItem("authToken");
+                  const token = getToken();
                   if (!token) {
                     showToast("⚠️ Please log in to use the AI Assistant.");
                     navigate("/login");

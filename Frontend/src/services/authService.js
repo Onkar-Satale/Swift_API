@@ -1,5 +1,17 @@
 const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+// Access token kept strictly in JS memory (never in localStorage)
+let inMemoryToken = null;
+
+const notifyAuthChange = () => {
+  window.dispatchEvent(new Event("authChange"));
+};
+
+export const setToken = (token) => {
+  inMemoryToken = token || null;
+  notifyAuthChange();
+};
+
 // Signup user
 export const signup = async ({ firstName, lastName, email, password }) => {
   const res = await fetch(`${API_URL}/register`, {
@@ -22,9 +34,9 @@ export const login = async ({ email, password }) => {
   return res.json();
 };
 
-// Save auth token and userId along with profile details
+// Save auth token in memory and non-sensitive profile metadata in localStorage
 export const saveAuthData = ({ token, email, firstName, lastName, createdAt }) => {
-  localStorage.setItem("authToken", token);
+  inMemoryToken = token || null;
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
     const userId = payload.userId || payload.id || payload._id;
@@ -40,10 +52,11 @@ export const saveAuthData = ({ token, email, firstName, lastName, createdAt }) =
   if (createdAt) {
     localStorage.setItem("createdAt", createdAt);
   }
+  notifyAuthChange();
 };
 
-// Get token
-export const getToken = () => localStorage.getItem("authToken");
+// Get access token from memory
+export const getToken = () => inMemoryToken;
 
 // Get userId
 export const getUserId = () => localStorage.getItem("userId");
@@ -64,17 +77,22 @@ export const refreshAuthToken = async () => {
       });
 
       if (!res.ok) {
+        inMemoryToken = null;
+        notifyAuthChange();
         return null;
       }
 
       const data = await res.json();
       if (data.success && data.token) {
-        localStorage.setItem("authToken", data.token);
+        inMemoryToken = data.token;
         if (data.userId) {
           localStorage.setItem("userId", data.userId);
         }
+        notifyAuthChange();
         return data.token;
       }
+      inMemoryToken = null;
+      notifyAuthChange();
       return null;
     } catch (err) {
       return null;
@@ -122,9 +140,10 @@ export const authFetch = async (url, options = {}) => {
 export const logout = () => {
   // Fire-and-forget backend logout request to clear HTTPOnly cookie and DB token
   fetch(`${API_URL}/logout`, { method: "POST", credentials: "include" }).catch(() => {});
-  
-  localStorage.removeItem("authToken");
+
+  inMemoryToken = null;
   localStorage.removeItem("userId");
+  localStorage.removeItem("currentUserId");
   localStorage.removeItem("username");
   localStorage.removeItem("email");
   localStorage.removeItem("createdAt");
@@ -134,4 +153,5 @@ export const logout = () => {
   sessionStorage.removeItem("lastResponse");
   sessionStorage.removeItem("activePanel");
   sessionStorage.removeItem("showBot");
+  notifyAuthChange();
 };

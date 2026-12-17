@@ -1,8 +1,45 @@
 import { createContext, useState, useEffect } from "react";
+import { getToken, refreshAuthToken } from "../services/authService";
 
 export const SwiftAPIContext = createContext();
 
 export const SwiftAPIProvider = ({ children }) => {
+  const [authToken, setAuthToken] = useState(() => getToken());
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Hydrate in-memory access token on app load via HttpOnly refresh cookie
+  useEffect(() => {
+    let mounted = true;
+    const initAuth = async () => {
+      try {
+        const token = await refreshAuthToken();
+        if (mounted) {
+          setAuthToken(token);
+          if (!token) {
+            localStorage.removeItem("userId");
+            localStorage.removeItem("currentUserId");
+            localStorage.removeItem("username");
+            localStorage.removeItem("email");
+            localStorage.removeItem("createdAt");
+          }
+        }
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+
+    const handleAuthChange = () => {
+      setAuthToken(getToken());
+    };
+
+    window.addEventListener("authChange", handleAuthChange);
+    initAuth();
+
+    return () => {
+      mounted = false;
+      window.removeEventListener("authChange", handleAuthChange);
+    };
+  }, []);
   // Load initial state from sessionStorage safely
   const getInitialState = () => {
     try {
@@ -70,6 +107,8 @@ export const SwiftAPIProvider = ({ children }) => {
   return (
     <SwiftAPIContext.Provider
       value={{
+        authToken,
+        authLoading,
         method, setMethod,
         url, setUrl,
         headersObj, setHeadersObj,
